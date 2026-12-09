@@ -173,7 +173,9 @@ void daisy::compute_descriptors()
    if( m_rotation_invariant ) compute_orientations();
    if( !m_descriptor_memory ) m_dense_descriptors = allocate <float>(m_h*m_w*m_descriptor_size);
 
-   memset(m_dense_descriptors, 0, sizeof(float)*m_h*m_w*m_descriptor_size);
+   // each descriptor is zeroed just before it is filled (grid points outside the
+   // image are left untouched by get_unnormalized_descriptor), instead of a
+   // separate pass over the whole array first.
 
    int progress_counter=0;
    progress_bar bar( 0, m_h, 20);
@@ -192,6 +194,7 @@ void daisy::compute_descriptors()
          orientation=0;
          if( m_orientation_map ) orientation = m_orientation_map[index];
          if( !( orientation >= 0 && orientation < g_grid_orientation_resolution ) ) orientation = 0;
+         memset(&(m_dense_descriptors[index*m_descriptor_size]), 0, sizeof(float)*m_descriptor_size);
          get_unnormalized_descriptor( y, x, orientation, &(m_dense_descriptors[index*m_descriptor_size]) );
       }
    }
