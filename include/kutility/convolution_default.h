@@ -56,7 +56,40 @@ namespace kutility
 
       int h_1w = (h-1)*w;
 
-      for( int c=0; c<w; c++)
+      // full strips of 16 columns: the strip is copied row by row into a padded
+      // buffer so each output row is computed from contiguous loads instead of
+      // a strided gather per column. every pixel keeps its sum in the original
+      // tap order. leftover columns go through the per-column loop below.
+      const int S = 16;
+      int c=0;
+      if( w >= S )
+      {
+         T1* strip = new T1[(h+2*halfsize)*S];
+         for( ; c+S<=w; c+=S )
+         {
+            for( int i=0; i<halfsize; i++ )
+               memcpy( strip+i*S, image+c, S*sizeof(T1) );
+            for( int i=0; i<h; i++ )
+               memcpy( strip+(halfsize+i)*S, image+i*w+c, S*sizeof(T1) );
+            for( int i=0; i<halfsize; i++ )
+               memcpy( strip+(halfsize+h+i)*S, image+h_1w+c, S*sizeof(T1) );
+
+            for( int r=0; r<h; r++ )
+            {
+               float sum[S] = {0};
+               for( int j=0; j<ksize; j++ )
+               {
+                  for( int t=0; t<S; t++ )
+                     sum[t] += strip[(r+j)*S+t] * kernel[j];
+               }
+               for( int t=0; t<S; t++ )
+                  image[r*w+c+t] = sum[t];
+            }
+         }
+         delete []strip;
+      }
+
+      for( ; c<w; c++)
       {
          for(int i=0; i<halfsize; i++)
             buffer[i] = image[c];
