@@ -747,7 +747,6 @@ namespace kutility
    {
       int data_size = h * w;
       assert(layers!=NULL);
-      memset(layers,0,sizeof(T)*data_size*layer_no);
 
       bool empty=false;
       T* work=NULL;
@@ -766,24 +765,40 @@ namespace kutility
       T *dy = work+2*data_size;
       gradient( work, h, w, dy, dx );
 
-#if defined(WITH_OPENMP)
-#pragma omp parallel for
-#endif
+      float* kos = new float[2*layer_no];
+      float* zin = kos + layer_no;
       for( int l=0; l<layer_no; l++ )
       {
          float angle = 2*l*pi()/layer_no;
-         float kos = cos( angle );
-         float zin = sin( angle );
+         kos[l] = cos( angle );
+         zin[l] = sin( angle );
+      }
 
-         T* layer_l = layers + l*data_size;
-
-         for( int index=0; index<data_size; index++ )
+      // every element of every layer is written here, so the layers are not
+      // zeroed beforehand. the image is walked in blocks so each block of dx/dy
+      // is read from cache by all layers instead of once per layer from memory.
+      const int block = 1024;
+#if defined(WITH_OPENMP)
+#pragma omp parallel for
+#endif
+      for( int b=0; b<data_size; b+=block )
+      {
+         int e = b+block < data_size ? b+block : data_size;
+         for( int l=0; l<layer_no; l++ )
          {
-            float value = kos * dx[ index ] + zin * dy[ index ];
-            if( value > 0 ) layer_l[index] = value;
-            else            layer_l[index] = 0;
+            T* layer_l = layers + l*data_size;
+            float k = kos[l];
+            float z = zin[l];
+
+            for( int index=b; index<e; index++ )
+            {
+               float value = k * dx[ index ] + z * dy[ index ];
+               if( value > 0 ) layer_l[index] = value;
+               else            layer_l[index] = 0;
+            }
          }
       }
+      delete []kos;
       if( empty ) delete []work;
    }
 
