@@ -8,7 +8,22 @@ namespace kutility
    template<class T1, class T2> inline
    void conv_buffer_(T1* buffer, T2* kernel, int rsize, int ksize)
    {
-      for ( int i=0; i<rsize; i++ )
+      // 16 outputs at a time, each with its own sum in the original tap order,
+      // so the sums are independent and can be computed in vector registers.
+      // outputs are stored after the block: later blocks only read buffer[i+16..].
+      int i=0;
+      for( ; i+16<=rsize; i+=16 )
+      {
+         float sum[16] = {0};
+         for( int j=0; j<ksize; j++ )
+         {
+            for( int t=0; t<16; t++ )
+               sum[t] += buffer[i+j+t] * kernel[j];
+         }
+         for( int t=0; t<16; t++ )
+            buffer[i+t]=sum[t];
+      }
+      for( ; i<rsize; i++ )
       {
          float sum = 0;
          for( int j=0; j<ksize; j++ )
