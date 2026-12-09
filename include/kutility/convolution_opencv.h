@@ -41,6 +41,13 @@ namespace kutility
       conv_horizontal( image, h, w, kernel, ksize );
       conv_vertical  ( image, h, w, kernel, ksize );
    }
+
+   template<typename T> inline
+   void convolve_sym_( const T* src, T* dst, int h, int w, T* kernel, int ksize )
+   {
+      if( dst != src ) memcpy( dst, src, sizeof(T)*h*w );
+      convolve_sym_( dst, h, w, kernel, ksize );
+   }
 }
 
 #endif
