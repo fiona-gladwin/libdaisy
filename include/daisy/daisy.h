@@ -482,23 +482,26 @@ inline void daisy::bi_get_histogram( float* histogram, double y, double x, int s
    float w2 = alpha-w0; // (1-beta)*alpha;
    float w3 = 1+w0-alpha-beta; // (1-beta)*(1-alpha);
 
+   // one pass per bin, adding the four corners in the original order (A, C, B, D).
+   // bins before 'split' read h+shift, the rest wrap around to h+shift-m_hist_th_q_no.
+   int split = m_hist_th_q_no-shift;
+   if( split > m_hist_th_q_no ) split = m_hist_th_q_no;
    int h;
+   float v;
 
-   for( h=0; h<m_hist_th_q_no; h++ ) {
-      if( h+shift < m_hist_th_q_no ) histogram[h] = w0*A[h+shift];
-      else                           histogram[h] = w0*A[h+shift-m_hist_th_q_no];
+   for( h=0; h<split; h++ ) {
+      v  = w0*A[h+shift];
+      v += w1*C[h+shift];
+      v += w2*B[h+shift];
+      v += w3*D[h+shift];
+      histogram[h] = v;
    }
-   for( h=0; h<m_hist_th_q_no; h++ ) {
-      if( h+shift < m_hist_th_q_no ) histogram[h] += w1*C[h+shift];
-      else                           histogram[h] += w1*C[h+shift-m_hist_th_q_no];
-   }
-   for( h=0; h<m_hist_th_q_no; h++ ) {
-      if( h+shift < m_hist_th_q_no ) histogram[h] += w2*B[h+shift];
-      else                           histogram[h] += w2*B[h+shift-m_hist_th_q_no];
-   }
-   for( h=0; h<m_hist_th_q_no; h++ ) {
-      if( h+shift < m_hist_th_q_no ) histogram[h] += w3*D[h+shift];
-      else                           histogram[h] += w3*D[h+shift-m_hist_th_q_no];
+   for( ; h<m_hist_th_q_no; h++ ) {
+      v  = w0*A[h+shift-m_hist_th_q_no];
+      v += w1*C[h+shift-m_hist_th_q_no];
+      v += w2*B[h+shift-m_hist_th_q_no];
+      v += w3*D[h+shift-m_hist_th_q_no];
+      histogram[h] = v;
    }
 }
 inline void daisy::ti_get_histogram( float* histogram, double y, double x, double shift, float* hcube )
